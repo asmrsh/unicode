@@ -12,7 +12,7 @@ asmr build --release --no-check
 asmr test --no-check
 ```
 
-Add `unicode = "0.1.0"` to `[dependencies]` in `asmr.toml`, run `asmr sync`,
+Add `unicode = "0.1.1"` to `[dependencies]` in `asmr.toml`, run `asmr sync`,
 include `unicode/unicode.inc` and link `libunicode.a`.
 The public functions use the SysV x86-64 register convention:
 
@@ -33,6 +33,10 @@ ordering uses shared scratch storage and must be called serially; query
 functions read immutable tables.
 
 ## Unicode data and verification
+
+Latin-1 property queries use generated direct tables. Generated lower bounds
+also skip composition and decomposition searches that cannot match. All paths
+retain the same Unicode data, return values and register contracts.
 
 The generated tables record SHA-256 hashes of their Unicode 17.0 UCD inputs.
 With those files in a local directory, regenerate them with:

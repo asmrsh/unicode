@@ -33,6 +33,9 @@ bd_explicit_stack: .skip 126*4
 .global unicode_bidi
 
 unicode_properties:
+    # Exact generated Latin-1 properties; avoid searching the full UCD table.
+    cmpl $256,%edi
+    jb .Lsh_properties_latin1
     xorl %r8d,%r8d
     movl $SH_UNICODE_RANGES,%r9d
     leaq sh_unicode_ranges(%rip),%r10
@@ -57,6 +60,12 @@ unicode_properties:
     jmp .Lsh_properties_loop
 .Lsh_properties_default:
     xorl %eax,%eax
+    ret
+
+.Lsh_properties_latin1:
+    movl %edi,%eax
+    leaq sh_unicode_latin1(%rip),%rdx
+    movl (%rdx,%rax,4),%eax
     ret
 
 unicode_script:
@@ -148,6 +157,9 @@ unicode_compose:
     leal 1(%rdi,%rax),%eax
     ret
 .Lsh_compose_table:
+    # No table pair has a second scalar below this generated lower bound.
+    cmpl $SH_COMPOSE_SECOND_MIN,%esi
+    jb .Lsh_properties_default
     xorl %r8d,%r8d
     movl $SH_COMPOSE_COUNT,%r9d
     leaq sh_compositions(%rip),%r10
@@ -194,6 +206,8 @@ unicode_decompose:
     addl $0x1161,%edx
     ret
 .Lsh_decompose_table:
+    cmpl $SH_DECOMPOSE_FIRST_MIN,%edi
+    jb .Lsh_bracket_none
     xorl %r8d,%r8d
     movl $SH_DECOMPOSE_COUNT,%r9d
     leaq sh_decompositions(%rip),%r10

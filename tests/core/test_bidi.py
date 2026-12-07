@@ -8,6 +8,7 @@ import argparse
 import ctypes as C
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -99,6 +100,29 @@ class Bidi(unittest.TestCase):
                                    context=f"BidiTest.txt:{number} direction={direction}")
                         count += 1
         self.assertGreater(count, 700000)
+
+    def test_property_queries_ignore_unused_upper_argument_bits(self):
+        script = r"""
+import ctypes as C, resource, sys
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+query = getattr(C.CDLL(sys.argv[1]), sys.argv[2])
+# The assembly contract consumes EDI. Supply all 64 bits to expose callers
+# whose unused high argument bits are not zero.
+query.argtypes, query.restype = [C.c_uint64], C.c_uint32
+scalars = [*range(256), 0x100, 0x300, 0x915, 0x6f22,
+           0x1f600, 0x10ffff, 0x110000, 0xffffffff]
+for cp in scalars:
+    expected = query(cp)
+    for high in (0x100000000, 0x8000000000000000, 0xffffffff00000000):
+        actual = query(high | cp)
+        assert actual == expected, (hex(cp), hex(high), actual, expected)
+print(len(scalars) * 3)
+"""
+        child = subprocess.run([sys.executable, "-c", script,
+                                str(pathlib.Path(self.temp.name) / "bidi.so"), "unicode_properties"],
+                               capture_output=True, text=True, timeout=10)
+        self.assertEqual(child.returncode, 0, child.stderr)
+        self.assertEqual(child.stdout.strip(), "792")
 
     def test_bound_and_invalid_inputs_leave_outputs_unchanged(self):
         self.levels[0] = 99

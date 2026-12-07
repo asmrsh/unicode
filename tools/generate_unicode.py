@@ -109,17 +109,24 @@ lines = ["# Unicode 17.0 layout data; regenerate with tools/generate_unicode.py.
          "# Data license: include/unicode/UNICODE-LICENSE.txt. No Unicode runtime dependency."]
 for name, data in sources.items():
     lines.append(f"# SHA256 {hashlib.sha256(data).hexdigest()} {name}")
-lines += [".section .rodata", ".balign 4", f".equ SH_UNICODE_RANGES, {len(ranges)}", "sh_unicode_ranges:"]
+lines += ['.section .rodata.hot.unicode,"a",@progbits', ".balign 16", "sh_unicode_latin1:"]
+lines += ["    .long " + ",".join(f"0x{value:x}" for value in properties[first:first + 8])
+          for first in range(0, 256, 8)]
+lines += ['.section .rodata.cold.unicode,"a",@progbits', ".balign 4",
+          f".equ SH_UNICODE_RANGES, {len(ranges)}", "sh_unicode_ranges:"]
 lines += [f"    .long 0x{first:x},0x{last:x},0x{value:x}" for first, last, value in ranges]
 lines += [f".equ SH_BRACKET_COUNT, {len(brackets)}", "sh_brackets:"]
 lines += [f"    .long 0x{cp:x},0x{pair:x},{kind}" for cp, pair, kind in brackets]
 lines += [f".equ SH_MIRROR_COUNT, {len(mirrors)}", "sh_mirrors:"]
 lines += [f"    .long 0x{cp:x},0x{pair:x}" for cp, pair in mirrors]
-lines += [f".equ SH_COMPOSE_COUNT, {len(compositions)}", "sh_compositions:"]
+lines += [f".equ SH_COMPOSE_SECOND_MIN, 0x{min(second for _, second, _ in compositions):x}",
+          f".equ SH_COMPOSE_COUNT, {len(compositions)}", "sh_compositions:"]
 lines += [f"    .long 0x{first:x},0x{second:x},0x{cp:x}" for first, second, cp in sorted(compositions)]
-lines += [f".equ SH_DECOMPOSE_COUNT, {len(decompositions)}", "sh_decompositions:"]
+lines += [f".equ SH_DECOMPOSE_FIRST_MIN, 0x{min(cp for cp, _, _ in decompositions):x}",
+          f".equ SH_DECOMPOSE_COUNT, {len(decompositions)}", "sh_decompositions:"]
 lines += [f"    .long 0x{cp:x},0x{first:x},0x{second:x}" for cp, first, second in decompositions]
-lines += ["sh_script_tags:", "    .ascii \"DFLT\""]
+lines += ['.section .rodata.hot.unicode,"a",@progbits', ".balign 4",
+          "sh_script_tags:", "    .ascii \"DFLT\""]
 lines += [f"    .ascii \"{aliases[name]}\" # {index + 1}: {name}" for index, name in enumerate(scripts)]
 output.write_text("\n".join(lines) + "\n")
 print(f"{len(ranges)} ranges, {len(brackets)} brackets, {len(mirrors)} mirrors, {len(compositions)} compositions")
@@ -155,7 +162,11 @@ lines = ["# Unicode17 Indic shaping properties; Unicode data license applies."]
 for name, data in indic_sources.items():
     lines.append(f"# SHA256 {hashlib.sha256(data).hexdigest()} {name}")
 lines += definitions
-lines += [".section .rodata", ".balign 4", f".equ SH_INDIC_RANGES, {len(indic_ranges)}", "sh_indic_ranges:"]
+lines += ['.section .rodata.hot.indic,"a",@progbits', ".balign 16", "sh_indic_latin1:"]
+lines += ["    .short " + ",".join(f"0x{value:x}" for value in indic[first:first + 8])
+          for first in range(0, 256, 8)]
+lines += ['.section .rodata.cold.indic,"a",@progbits', ".balign 4",
+          f".equ SH_INDIC_RANGES, {len(indic_ranges)}", "sh_indic_ranges:"]
 lines += [f"    .long 0x{first:x},0x{last:x},0x{value:x}" for first, last, value in indic_ranges]
 output.with_name("shaping_indic_data.inc").write_text("\n".join(lines) + "\n")
 print(f"{len(indic_ranges)} Indic category/position ranges")
